@@ -14,10 +14,12 @@
   <meta property="og:type" content="website" />
   <meta property="og:title" content="2shot Studio | ツーショット撮影会 画像編集アプリ" />
   <meta property="og:description" content="ツーショット撮影会のチェキ・写真をトリミング、美肌補正、モザイク、スタンプ、文字入れ、3色ライン枠で可愛く編集できるWebアプリです。" />
-  <meta property="og:url" content="https://kiamizuki.github.io/IKONOIJOY_COLOR/2shotstudio.html/" />
+  <meta property="og:url" content="https://kiamizuki.github.io/IKONOIJOY_COLOR/2shotstudio.html" />
   <meta property="og:image" content="https://kiamizuki.github.io/IKONOIJOY_COLOR/2shotstudio.png" />
-  <meta property="og:site_name" content="2shot Studio | ツーショット撮影会 画像編集アプリ">
+  <meta property="og:site_name" content="2shot Studio | ツーショット撮影会 画像編集アプリ" />
   <meta property="og:locale" content="ja_JP">
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1618,7 +1620,8 @@
     // Xへシェア（Twitterカード展開用URLシェア）
     // ==========================================
     function shareOnX() {
-      const shareUrl = window.location.href;
+      const ogUrlMeta = document.querySelector('meta[property="og:url"]');
+      const shareUrl = (ogUrlMeta && ogUrlMeta.content) ? ogUrlMeta.content : window.location.href;
       const shareText = "2shot Studio | ツーショット撮影会 画像編集アプリ";
       window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`, '_blank', 'noopener,noreferrer');
     }
