@@ -223,11 +223,11 @@
     </div>
   </header>
 
-  <!-- メインワークスペース（変更箇所） -->
+  <!-- メインワークスペース -->
   <main class="flex-1 flex flex-col lg:flex-row lg:h-[calc(100vh-59px)] lg:overflow-hidden">
 
-    <!-- 左/上: インタラクティブ・プレビューエリア -->
-    <section id="dropZone" class="relative flex-1 min-h-[46vh] lg:min-h-0 lg:h-full checkerboard-cream flex flex-col items-center justify-center p-2 sm:p-3 select-none overflow-hidden border-b lg:border-b-0 lg:border-r border-cream-border transition-colors">
+    <!-- 左/上: インタラクティブ・プレビューエリア（パターン2・3を反映） -->
+    <section id="dropZone" class="relative flex-1 lg:flex-none lg:w-[55%] lg:max-w-2xl min-h-[32vh] max-h-[40vh] lg:max-h-none lg:min-h-0 lg:h-full checkerboard-cream flex flex-col items-center justify-center p-2 sm:p-3 select-none overflow-hidden border-b lg:border-b-0 lg:border-r border-cream-border transition-colors">
 
       <!-- 上部フローティングコントロール -->
       <div class="w-full max-w-2xl flex flex-wrap items-center justify-between gap-1.5 mb-1.5 z-10">
@@ -250,9 +250,9 @@
         </button>
       </div>
 
-      <!-- キャンバス描画領域 -->
-      <div id="canvasWrapper" class="relative flex-1 w-full min-h-0 flex items-center justify-center overflow-hidden p-3 sm:p-6">
-        <canvas id="previewCanvas" class="max-w-[88%] max-h-[88%] lg:max-w-[500px] lg:max-h-[500px] rounded-lg shadow-xl border border-cream-border/60 touch-none"></canvas>
+      <!-- キャンバス描画領域（パターン1を反映） -->
+      <div id="canvasWrapper" class="relative flex-1 w-full min-h-0 flex items-center justify-center overflow-hidden p-2 sm:p-4">
+        <canvas id="previewCanvas" class="max-w-[85%] max-h-[85%] lg:max-w-[500px] lg:max-h-[500px] rounded-lg shadow-xl border border-cream-border/60 touch-none"></canvas>
 
         <!-- Before比較表示バッジ -->
         <div id="beforeBadge" class="hidden absolute top-3 left-1/2 -translate-x-1/2 bg-cream-text/90 text-tricolor-yellow border border-tricolor-yellow px-3.5 py-1 rounded-full text-xs font-bold tracking-wider pointer-events-none shadow-lg">
