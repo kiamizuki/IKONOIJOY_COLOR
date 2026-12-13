@@ -2528,12 +2528,15 @@
 
       const fullRotW = m.rotImgW * m.outputScale;
       const fullRotH = m.rotImgH * m.outputScale;
-      const scaleX = m.cropW / (m.cropBox.w * fullRotW);
-      const scaleY = m.cropH / (m.cropBox.h * fullRotH);
+
+      // 切り取り編集中は画像を固定し、確定・他タブ移動後に cropBox の範囲を反映する
+      const viewBox = m.isCropEditing ? { x: 0, y: 0, w: 1, h: 1 } : m.cropBox;
+      const scaleX = m.cropW / (viewBox.w * fullRotW);
+      const scaleY = m.cropH / (viewBox.h * fullRotH);
       const cropZoom = Math.min(scaleX, scaleY);
 
-      const boxCenterX = (m.cropBox.x + m.cropBox.w / 2) * fullRotW;
-      const boxCenterY = (m.cropBox.y + m.cropBox.h / 2) * fullRotH;
+      const boxCenterX = (viewBox.x + viewBox.w / 2) * fullRotW;
+      const boxCenterY = (viewBox.y + viewBox.h / 2) * fullRotH;
 
       tCtx.translate(m.padSide + m.cropW / 2, m.padTop + m.cropH / 2);
       tCtx.scale(cropZoom, cropZoom);
