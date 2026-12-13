@@ -2057,6 +2057,8 @@
       if (!targetImg) return;
       const w = targetImg.width;
       const h = targetImg.height;
+      const targetCanvas = state.mosaicType === 'blur' ? cachedBlurMosaicCanvas : cachedPixelMosaicCanvas;
+      if (!mosaicCacheDirty && targetCanvas.width === w && targetCanvas.height === h) return;
 
       if (state.mosaicType === 'pixel') {
         if (cachedPixelMosaicCanvas.width !== w || cachedPixelMosaicCanvas.height !== h) {
@@ -2569,11 +2571,9 @@
       tCtx.drawImage(baseImg, -baseImg.width / 2, -baseImg.height / 2);
       tCtx.filter = 'none';
 
-      // モザイク合成（作業用画像基準でキャッシュ＆再利用）
-      if (!m.isBefore && hasMosaicStroke && baseImg === getEditSource()) {
-        if (mosaicCacheDirty) {
-          ensureMosaicCache(baseImg);
-        }
+      // モザイク合成（プレビューの作業用サイズ・保存時の元画像サイズの両方に対応）
+      if (!m.isBefore && hasMosaicStroke) {
+        ensureMosaicCache(baseImg);
         const mw = baseImg.width;
         const mh = baseImg.height;
         if (maskedMosaicCanvas.width !== mw || maskedMosaicCanvas.height !== mh) {
@@ -2589,6 +2589,11 @@
         mmCtx.drawImage(srcMosaic, 0, 0, mw, mh);
 
         tCtx.drawImage(maskedMosaicCanvas, -mw / 2, -mh / 2);
+
+        // 保存時（元画像サイズ）でモザイクキャッシュを作り直した後は、次回プレビュー用にフラグを戻す
+        if (baseImg !== getEditSource()) {
+          mosaicCacheDirty = true;
+        }
       }
 
       tCtx.restore();
