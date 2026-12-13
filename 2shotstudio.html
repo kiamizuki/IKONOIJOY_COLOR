@@ -926,7 +926,7 @@
         </button>
         <button id="btnExecuteDownload" type="button" class="px-5 py-2.5 rounded-xl bg-tricolor-pink hover:bg-tricolor-pinkLight text-white text-xs font-bold flex items-center gap-2 shadow-md shadow-pink-500/25">
           <i class="fa-solid fa-download"></i>
-          <span>ダウンロード実行</span>
+          <span>端末に保存</span>
         </button>
       </div>
     </div>
@@ -3078,18 +3078,47 @@
       const timestamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
       const ext = format === 'image/png' ? 'png' : 'jpg';
       const filename = `cheki_${timestamp}.${ext}`;
-
       const quality = format === 'image/jpeg' ? 0.95 : undefined;
-      const dataUrl = exportCanvas.toDataURL(format, quality);
 
-      const link = document.createElement('a');
-      link.download = filename;
-      link.href = dataUrl;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      const fallbackDownload = (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = url;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        lastSavedFileName = filename;
+        showToast(`「${filename}」を端末に保存しました`);
+      };
 
-      showToast(`「${filename}」を保存しました`);
+      exportCanvas.toBlob(async (blob) => {
+        if (!blob) return;
+
+        const file = new File([blob], filename, { type: format });
+        const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+        // スマホ端末でファイル共有（写真アプリへ保存）が使える場合
+        if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: '2shot Studio',
+            });
+            lastSavedFileName = filename;
+            showToast(`「${filename}」を端末に保存しました`);
+            return;
+          } catch (err) {
+            // ユーザーが共有シートを閉じた場合は何もしない／エラー時のみ通常保存へ
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+
+        // PCまたは共有API非対応時は直接端末へダウンロード保存
+        fallbackDownload(blob);
+      }, format, quality);
+
       return filename;
     }
 
