@@ -1893,12 +1893,27 @@
         const [rw, rh] = state.aspectRatio.split(':').map(Number);
         const targetRatio = (rw / rh) / (m.rotImgW / m.rotImgH);
 
-        if (handle === 'n' || handle === 's') {
+        if (handle === 'n') {
+          newH = bottom - top;
           newW = newH * targetRatio;
           const cx = (left + right) / 2;
           left = cx - newW / 2;
           right = cx + newW / 2;
+        } else if (handle === 's') {
+          newH = bottom - top;
+          newW = newH * targetRatio;
+          const cx = (left + right) / 2;
+          left = cx - newW / 2;
+          right = cx + newW / 2;
+        } else if (handle === 'w' || handle === 'e') {
+          newW = right - left;
+          newH = newW / targetRatio;
+          const cy = (top + bottom) / 2;
+          top = cy - newH / 2;
+          bottom = cy + newH / 2;
         } else {
+          // 角ハンドル（nw, ne, se, sw）：横幅基準で高さを合わせ、反対側の辺を固定
+          newW = right - left;
           newH = newW / targetRatio;
           if (handle.includes('n')) {
             top = bottom - newH;
@@ -1907,17 +1922,49 @@
           }
         }
 
-        if (left < 0) { left = 0; right = newW; }
-        if (right > 1) { right = 1; left = 1 - newW; }
-        if (top < 0) { top = 0; bottom = newH; }
-        if (bottom > 1) { bottom = 1; top = 1 - newH; }
-        newW = Math.min(1, right - left);
-        newH = Math.min(1, bottom - top);
+        // はみ出し補正（比率を維持したまま枠内に収める）
+        if (left < 0) {
+          left = 0;
+          newW = Math.min(1, right - left);
+          newH = newW / targetRatio;
+          if (handle.includes('n')) top = bottom - newH;
+          else bottom = top + newH;
+        }
+        if (right > 1) {
+          right = 1;
+          newW = Math.min(1, right - left);
+          newH = newW / targetRatio;
+          if (handle.includes('n')) top = bottom - newH;
+          else bottom = top + newH;
+        }
+        if (top < 0) {
+          top = 0;
+          newH = Math.min(1, bottom - top);
+          newW = newH * targetRatio;
+          const cx = (left + right) / 2;
+          left = cx - newW / 2;
+          right = cx + newW / 2;
+        }
+        if (bottom > 1) {
+          bottom = 1;
+          newH = Math.min(1, bottom - top);
+          newW = newH * targetRatio;
+          const cx = (left + right) / 2;
+          left = cx - newW / 2;
+          right = cx + newW / 2;
+        }
+
+        left = Math.max(0, left);
+        top = Math.max(0, top);
+        right = Math.min(1, right);
+        bottom = Math.min(1, bottom);
+        newW = Math.max(minSize, right - left);
+        newH = Math.max(minSize, bottom - top);
       }
 
       state.cropBox = {
-        x: Math.max(0, left),
-        y: Math.max(0, top),
+        x: Math.min(1 - minSize, Math.max(0, left)),
+        y: Math.min(1 - minSize, Math.max(0, top)),
         w: Math.max(minSize, Math.min(1 - left, newW)),
         h: Math.max(minSize, Math.min(1 - top, newH))
       };
@@ -2949,8 +2996,8 @@
 
     function resetCrop() {
       state.aspectRatio = 'free';
-      state.cropBox = { x: 0, y: 0, w: 1, h: 1 };
       updateAspectButtonsUI();
+      centerSubjectForCropTab();
       scheduleRender();
     }
 
