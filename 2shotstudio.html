@@ -659,57 +659,116 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 pt-1">
-              <div class="space-y-1.5">
-                <span class="text-xs text-cream-text font-bold block">文字色</span>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <button type="button" onclick="setTextColor('#FFFFFF')" class="w-6 h-6 rounded-full border border-cream-border shadow-sm" style="background:#FFFFFF"></button>
-                  <button type="button" onclick="setTextColor('#4A3F3B')" class="w-6 h-6 rounded-full border border-cream-border shadow-sm" style="background:#4A3F3B"></button>
-                  <button type="button" onclick="setTextColor('#FF6B9E')" class="w-6 h-6 rounded-full border border-cream-border shadow-sm" style="background:#FF6B9E"></button>
-                  <button type="button" onclick="setTextColor('#2ED1A2')" class="w-6 h-6 rounded-full border border-cream-border shadow-sm" style="background:#2ED1A2"></button>
-                  <button type="button" onclick="setTextColor('#FFD13B')" class="w-6 h-6 rounded-full border border-cream-border shadow-sm" style="background:#FFD13B"></button>
-                  <input id="textColorPicker" type="color" value="#FFFFFF" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0" />
+            <div class="space-y-2.5 pt-1">
+              <!-- 文字色パレット（常時表示） -->
+              <div class="bg-cream-bg p-2.5 rounded-xl border border-cream-border space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs text-cream-text font-bold"><i class="fa-solid fa-palette text-tricolor-pink mr-1"></i>文字色</span>
+                  <div class="flex items-center gap-1.5">
+                    <span id="textColorHex" class="text-[11px] font-mono text-cream-sub uppercase">#FFFFFF</span>
+                    <label title="自由な色を選択" class="cursor-pointer px-1.5 py-0.5 rounded bg-cream-card border border-cream-border text-[10px] font-bold text-cream-text flex items-center gap-1">
+                      <span>カスタム</span>
+                      <input id="textColorPicker" type="color" value="#FFFFFF" class="w-4 h-4 rounded cursor-pointer bg-transparent border-0 p-0" />
+                    </label>
+                  </div>
+                </div>
+                <div class="grid grid-cols-8 gap-1.5" id="textColorPalette">
+                  <button type="button" onclick="setTextColor('#FFFFFF')" title="ホワイト" class="text-color-swatch h-6 rounded-lg border-2 border-tricolor-pink shadow-sm" style="background:#FFFFFF"></button>
+                  <button type="button" onclick="setTextColor('#2B2320')" title="ダークブラウン" class="text-color-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#2B2320"></button>
+                  <button type="button" onclick="setTextColor('#FF6B9E')" title="ピンク" class="text-color-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#FF6B9E"></button>
+                  <button type="button" onclick="setTextColor('#2ED1A2')" title="エメラルド" class="text-color-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#2ED1A2"></button>
+                  <button type="button" onclick="setTextColor('#FFD13B')" title="イエロー" class="text-color-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#FFD13B"></button>
+                  <button type="button" onclick="setTextColor('#38BDF8')" title="スカイブルー" class="text-color-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#38BDF8"></button>
+                  <button type="button" onclick="setTextColor('#C084FC')" title="ラベンダー" class="text-color-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#C084FC"></button>
+                  <button type="button" onclick="setTextColor('#FB7185')" title="ローズレッド" class="text-color-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#FB7185"></button>
                 </div>
               </div>
 
-              <div class="space-y-1.5">
-                <span class="text-xs text-cream-text font-bold block">フチ取り色</span>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <button type="button" onclick="setTextOutlineColor('#FF6B9E')" class="w-6 h-6 rounded-full border border-cream-border shadow-sm" style="background:#FF6B9E"></button>
-                  <button type="button" onclick="setTextOutlineColor('#2ED1A2')" class="w-6 h-6 rounded-full border border-cream-border shadow-sm" style="background:#2ED1A2"></button>
-                  <button type="button" onclick="setTextOutlineColor('#4A3F3B')" class="w-6 h-6 rounded-full border border-cream-border shadow-sm" style="background:#4A3F3B"></button>
-                  <button type="button" onclick="setTextOutlineColor('#FFFFFF')" class="w-6 h-6 rounded-full border border-cream-border shadow-sm" style="background:#FFFFFF"></button>
-                  <button type="button" onclick="setTextOutlineColor('none')" title="フチなし" class="w-6 h-6 rounded-full border border-cream-border bg-cream-bg text-[10px] text-cream-sub flex items-center justify-center">無</button>
-                  <input id="textOutlinePicker" type="color" value="#FF6B9E" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0" />
+              <!-- フチ取り色パレット（常時表示） -->
+              <div class="bg-cream-bg p-2.5 rounded-xl border border-cream-border space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs text-cream-text font-bold"><i class="fa-solid fa-border-all text-tricolor-emeraldDark mr-1"></i>フチ取り色</span>
+                  <div class="flex items-center gap-1.5">
+                    <span id="textOutlineHex" class="text-[11px] font-mono text-cream-sub uppercase">#FF6B9E</span>
+                    <label title="自由な色を選択" class="cursor-pointer px-1.5 py-0.5 rounded bg-cream-card border border-cream-border text-[10px] font-bold text-cream-text flex items-center gap-1">
+                      <span>カスタム</span>
+                      <input id="textOutlinePicker" type="color" value="#FF6B9E" class="w-4 h-4 rounded cursor-pointer bg-transparent border-0 p-0" />
+                    </label>
+                  </div>
+                </div>
+                <div class="grid grid-cols-8 gap-1.5" id="textOutlinePalette">
+                  <button type="button" onclick="setTextOutlineColor('none')" title="フチなし" class="text-outline-swatch h-6 rounded-lg border border-cream-border bg-cream-card text-[10px] font-bold text-cream-sub flex items-center justify-center">無</button>
+                  <button type="button" onclick="setTextOutlineColor('#FF6B9E')" title="ピンク" class="text-outline-swatch h-6 rounded-lg border-2 border-tricolor-pink shadow-sm" style="background:#FF6B9E"></button>
+                  <button type="button" onclick="setTextOutlineColor('#2ED1A2')" title="エメラルド" class="text-outline-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#2ED1A2"></button>
+                  <button type="button" onclick="setTextOutlineColor('#FFD13B')" title="イエロー" class="text-outline-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#FFD13B"></button>
+                  <button type="button" onclick="setTextOutlineColor('#FFFFFF')" title="ホワイト" class="text-outline-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#FFFFFF"></button>
+                  <button type="button" onclick="setTextOutlineColor('#2B2320')" title="ダークブラウン" class="text-outline-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#2B2320"></button>
+                  <button type="button" onclick="setTextOutlineColor('#38BDF8')" title="スカイブルー" class="text-outline-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#38BDF8"></button>
+                  <button type="button" onclick="setTextOutlineColor('#C084FC')" title="ラベンダー" class="text-outline-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#C084FC"></button>
                 </div>
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2 pt-1">
-              <label class="flex items-center gap-2 bg-cream-bg px-2.5 py-2 rounded-xl border border-cream-border text-xs text-cream-text cursor-pointer">
-                <input id="chkTextBgBadge" type="checkbox" class="w-4 h-4 accent-tricolor-pink rounded" />
-                <span>背景ラベル帯</span>
-              </label>
-              <label class="flex items-center gap-2 bg-cream-bg px-2.5 py-2 rounded-xl border border-cream-border text-xs text-cream-text cursor-pointer">
-                <input id="chkTextVertical" type="checkbox" class="w-4 h-4 accent-tricolor-emerald rounded" />
-                <span>縦書きモード</span>
-              </label>
+            <!-- 背景ラベル帯（ON/OFF ＋ 色パレット常時表示）＆ 縦書きモード -->
+            <div class="space-y-2 pt-1">
+              <div class="grid grid-cols-2 gap-2">
+                <label class="flex items-center gap-2 bg-cream-bg px-2.5 py-2 rounded-xl border border-cream-border text-xs text-cream-text cursor-pointer font-bold">
+                  <input id="chkTextBgBadge" type="checkbox" class="w-4 h-4 accent-tricolor-pink rounded" />
+                  <span>背景ラベル帯</span>
+                </label>
+                <label class="flex items-center gap-2 bg-cream-bg px-2.5 py-2 rounded-xl border border-cream-border text-xs text-cream-text cursor-pointer font-bold">
+                  <input id="chkTextVertical" type="checkbox" class="w-4 h-4 accent-tricolor-emerald rounded" />
+                  <span>縦書きモード</span>
+                </label>
+              </div>
+
+              <!-- 背景ラベル帯カラーパレット（常時表示） -->
+              <div id="textBgBadgeColorBox" class="bg-cream-bg p-2.5 rounded-xl border border-cream-border space-y-1.5 opacity-50 transition-opacity">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs text-cream-text font-bold"><i class="fa-solid fa-fill-drip text-tricolor-pink mr-1"></i>背景ラベル帯の色</span>
+                  <div class="flex items-center gap-1.5">
+                    <span id="textBgColorHex" class="text-[11px] font-mono text-cream-sub uppercase">#4A3F3B</span>
+                    <label title="自由な色を選択" class="cursor-pointer px-1.5 py-0.5 rounded bg-cream-card border border-cream-border text-[10px] font-bold text-cream-text flex items-center gap-1">
+                      <span>カスタム</span>
+                      <input id="textBgColorPicker" type="color" value="#4A3F3B" class="w-4 h-4 rounded cursor-pointer bg-transparent border-0 p-0" />
+                    </label>
+                  </div>
+                </div>
+                <div class="grid grid-cols-8 gap-1.5" id="textBgColorPalette">
+                  <button type="button" onclick="setTextBgColor('#4A3F3B')" title="ダークブラウン" class="text-bg-swatch h-6 rounded-lg border-2 border-tricolor-pink shadow-sm" style="background:#4A3F3B"></button>
+                  <button type="button" onclick="setTextBgColor('#FF6B9E')" title="ピンク" class="text-bg-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#FF6B9E"></button>
+                  <button type="button" onclick="setTextBgColor('#2ED1A2')" title="エメラルド" class="text-bg-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#2ED1A2"></button>
+                  <button type="button" onclick="setTextBgColor('#FFD13B')" title="イエロー" class="text-bg-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#FFD13B"></button>
+                  <button type="button" onclick="setTextBgColor('#FFFFFF')" title="ホワイト" class="text-bg-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#FFFFFF"></button>
+                  <button type="button" onclick="setTextBgColor('#FFF0F6')" title="パステルピンク" class="text-bg-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#FFF0F6"></button>
+                  <button type="button" onclick="setTextBgColor('#E6F9F3')" title="パステルエメラルド" class="text-bg-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#E6F9F3"></button>
+                  <button type="button" onclick="setTextBgColor('#38BDF8')" title="スカイブルー" class="text-bg-swatch h-6 rounded-lg border border-cream-border shadow-sm" style="background:#38BDF8"></button>
+                </div>
+              </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <!-- 文字サイズ・回転角度・透明度 -->
+            <div class="grid grid-cols-3 gap-2">
               <div class="space-y-1">
                 <div class="flex justify-between text-[11px]">
-                  <span class="text-cream-sub font-bold">文字サイズ</span>
+                  <span class="text-cream-sub font-bold">サイズ</span>
                   <span id="valTextSize" class="font-mono text-tricolor-pink font-bold">48</span>
                 </div>
                 <input id="sliderTextSize" type="range" min="16" max="160" step="2" value="48" />
               </div>
               <div class="space-y-1">
                 <div class="flex justify-between text-[11px]">
-                  <span class="text-cream-sub font-bold">回転角度</span>
+                  <span class="text-cream-sub font-bold">角度</span>
                   <span id="valTextAngle" class="font-mono text-tricolor-pink font-bold">0°</span>
                 </div>
                 <input id="sliderTextAngle" type="range" min="-180" max="180" step="1" value="0" />
+              </div>
+              <div class="space-y-1">
+                <div class="flex justify-between text-[11px]">
+                  <span class="text-cream-sub font-bold">透明度</span>
+                  <span id="valTextOpacity" class="font-mono text-tricolor-pink font-bold">100%</span>
+                </div>
+                <input id="sliderTextOpacity" type="range" min="15" max="100" step="5" value="100" />
               </div>
             </div>
           </div>
@@ -757,6 +816,52 @@
                   <button type="button" data-tristyle="gradient" class="tristyle-btn p-2 rounded-xl border border-cream-border bg-cream-bg hover:bg-cream-soft text-cream-text text-[11px] font-bold flex flex-col items-center gap-1 transition">
                     <span class="w-full h-2 rounded-full" style="background: linear-gradient(90deg, #FF6B9E, #2ED1A2, #FFD13B);"></span>
                     <span>3色グラデ枠</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- ライン装飾のカラーパレット（常時表示・基本3色＋プリセット） -->
+              <div class="bg-cream-bg p-2.5 rounded-xl border border-cream-border space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-cream-text"><i class="fa-solid fa-swatchbook text-tricolor-pink mr-1"></i>ラインの3色パレット</span>
+                  <button type="button" onclick="resetTricolorColors()" class="text-[11px] text-tricolor-emeraldDark hover:underline font-bold">
+                    基本3色に戻す
+                  </button>
+                </div>
+
+                <!-- 1〜3色目の個別カラー選択（常時表示） -->
+                <div class="grid grid-cols-3 gap-1.5">
+                  <label class="cursor-pointer bg-cream-card p-1.5 rounded-lg border border-cream-border flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-cream-text">1色目</span>
+                    <input id="triColor1Picker" type="color" value="#FF6B9E" class="w-6 h-5 rounded cursor-pointer border-0 bg-transparent p-0" />
+                  </label>
+                  <label class="cursor-pointer bg-cream-card p-1.5 rounded-lg border border-cream-border flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-cream-text">2色目</span>
+                    <input id="triColor2Picker" type="color" value="#2ED1A2" class="w-6 h-5 rounded cursor-pointer border-0 bg-transparent p-0" />
+                  </label>
+                  <label class="cursor-pointer bg-cream-card p-1.5 rounded-lg border border-cream-border flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-cream-text">3色目</span>
+                    <input id="triColor3Picker" type="color" value="#FFD13B" class="w-6 h-5 rounded cursor-pointer border-0 bg-transparent p-0" />
+                  </label>
+                </div>
+
+                <!-- ワンタップ3色組み合わせパレット -->
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button type="button" onclick="setTricolorPalette('#FF6B9E', '#2ED1A2', '#FFD13B')" class="p-1.5 rounded-lg bg-cream-card hover:bg-tricolor-pinkPale border border-cream-border text-[10px] font-bold text-cream-text flex flex-col items-center gap-1">
+                    <span class="w-full h-2 rounded-full" style="background: linear-gradient(90deg, #FF6B9E 0 33%, #2ED1A2 33% 66%, #FFD13B 66% 100%);"></span>
+                    <span>基本3色</span>
+                  </button>
+                  <button type="button" onclick="setTricolorPalette('#FF6B9E', '#FFB3D1', '#FFF0F6')" class="p-1.5 rounded-lg bg-cream-card hover:bg-tricolor-pinkPale border border-cream-border text-[10px] font-bold text-cream-text flex flex-col items-center gap-1">
+                    <span class="w-full h-2 rounded-full" style="background: linear-gradient(90deg, #FF6B9E 0 33%, #FFB3D1 33% 66%, #FFF0F6 66% 100%);"></span>
+                    <span>ピンク系</span>
+                  </button>
+                  <button type="button" onclick="setTricolorPalette('#2ED1A2', '#7CE8C8', '#FFD13B')" class="p-1.5 rounded-lg bg-cream-card hover:bg-tricolor-emeraldPale border border-cream-border text-[10px] font-bold text-cream-text flex flex-col items-center gap-1">
+                    <span class="w-full h-2 rounded-full" style="background: linear-gradient(90deg, #2ED1A2 0 33%, #7CE8C8 33% 66%, #FFD13B 66% 100%);"></span>
+                    <span>ミント黄</span>
+                  </button>
+                  <button type="button" onclick="setTricolorPalette('#38BDF8', '#C084FC', '#FF6B9E')" class="p-1.5 rounded-lg bg-cream-card hover:bg-sky-50 border border-cream-border text-[10px] font-bold text-cream-text flex flex-col items-center gap-1">
+                    <span class="w-full h-2 rounded-full" style="background: linear-gradient(90deg, #38BDF8 0 33%, #C084FC 33% 66%, #FF6B9E 66% 100%);"></span>
+                    <span>パステル</span>
                   </button>
                 </div>
               </div>
@@ -973,6 +1078,7 @@
       polaroidBottom: true,
       tricolorFrameEnabled: true,
       tricolorStyle: 'triple',
+      tricolorColors: ['#FF6B9E', '#2ED1A2', '#FFD13B'],
       tricolorThickness: 5,
       tricolorRounded: true,
       showGrid: true,
@@ -1561,6 +1667,34 @@
         scheduleRender();
       });
 
+      // 背景ラベル帯の色・テキスト透明度イベント
+      document.getElementById('textBgColorPicker').addEventListener('input', (e) => setTextBgColor(e.target.value));
+
+      document.getElementById('chkTextBgBadge').addEventListener('change', (e) => {
+        const item = getSelectedOverlay();
+        if (!item || item.type !== 'text') return;
+        item.bgBadge = e.target.checked;
+        syncSelectedOverlayUI();
+        scheduleRender();
+      });
+
+      document.getElementById('sliderTextOpacity').addEventListener('input', (e) => {
+        const item = getSelectedOverlay();
+        if (!item || item.type !== 'text') return;
+        const pct = parseInt(e.target.value, 10) || 100;
+        item.opacity = pct / 100;
+        document.getElementById('valTextOpacity').textContent = `${pct}%`;
+        scheduleRender();
+      });
+
+      // ライン装飾の3色個別ピッカーイベント
+      ['triColor1Picker', 'triColor2Picker', 'triColor3Picker'].forEach((id, idx) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          state.tricolorColors[idx] = e.target.value;
+          scheduleRender();
+        });
+      });
+
       // 画像保存モーダル
       const saveModal = document.getElementById('saveModal');
       document.getElementById('btnOpenSaveModal').addEventListener('click', () => saveModal.classList.remove('hidden'));
@@ -2129,11 +2263,13 @@
         color: '#FFFFFF',
         outlineColor: TRICOLOR_PINK,
         bgBadge: false,
+        bgColor: '#4A3F3B',
         vertical: false,
         x: 0,
         y: 0.34,
         fontSize: 48,
-        angle: 0
+        angle: 0,
+        opacity: 1.0
       });
       state.selectedOverlayId = id;
       syncSelectedOverlayUI();
