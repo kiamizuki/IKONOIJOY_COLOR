@@ -1126,6 +1126,12 @@
     let workingImage = null;       // プレビュー・編集用の軽量キャンバス（1枚目・メイン）
     let collageSources = [null, null, null, null];
     let collageWorkingImages = [null, null, null, null];
+    let collageCropBoxes = [
+      { x: 0, y: 0, w: 1, h: 1 },
+      { x: 0, y: 0, w: 1, h: 1 },
+      { x: 0, y: 0, w: 1, h: 1 },
+      { x: 0, y: 0, w: 1, h: 1 }
+    ];
     let hasMosaicStroke = false;   // モザイクマスクに描画があるかフラグ
 
     // オフスクリーンCanvas再利用（毎回createElementしないことでメモリ安定化）
@@ -1784,22 +1790,21 @@
       const rotImgH = isRotated90 ? img.width : img.height;
 
       const isCropEditing = !isBefore && state.activeTab === 'crop';
-
       const cb = isBefore ? { x: 0, y: 0, w: 1, h: 1 } : state.cropBox;
-      let baseW = rotImgW;
-      let baseH = rotImgH;
 
+      let cropW;
+      let cropH;
       if (mode === 2) {
-        baseW = Math.max(40, Math.round(rotImgW * 1.4));
-        baseH = rotImgH;
+        cropW = Math.max(40, Math.round(rotImgW * 1.4));
+        cropH = rotImgH;
       } else if (mode === 4) {
         const sq = Math.max(40, Math.round(Math.max(rotImgW, rotImgH)));
-        baseW = sq;
-        baseH = sq;
+        cropW = sq;
+        cropH = sq;
+      } else {
+        cropW = isCropEditing ? rotImgW : Math.max(20, Math.round(rotImgW * cb.w));
+        cropH = isCropEditing ? rotImgH : Math.max(20, Math.round(rotImgH * cb.h));
       }
-
-      let cropW = isCropEditing ? baseW : Math.max(20, Math.round(baseW * cb.w));
-      let cropH = isCropEditing ? baseH : Math.max(20, Math.round(baseH * cb.h));
 
       let padTop = 0, padSide = 0, padBottom = 0;
       if (!isBefore && !isCropEditing) {
@@ -1840,8 +1845,6 @@
         collageMode: mode,
         rotImgW,
         rotImgH,
-        baseW,
-        baseH,
         cropBox: cb,
         cropW,
         cropH,
@@ -1902,10 +1905,13 @@
 
         if (state.activeTab === 'crop') {
           e.preventDefault();
-          const bx = m.padSide + m.cropBox.x * m.cropW;
-          const by = m.padTop + m.cropBox.y * m.cropH;
-          const bw = m.cropBox.w * m.cropW;
-          const bh = m.cropBox.h * m.cropH;
+          const cell = getActiveCollageCellRect(m);
+          const activeBox = getSlotCropBox(cell.slot);
+
+          const bx = cell.x + activeBox.x * cell.w;
+          const by = cell.y + activeBox.y * cell.h;
+          const bw = activeBox.w * cell.w;
+          const bh = activeBox.h * cell.h;
 
           const hitRadius = Math.max(26, Math.min(m.finalW, m.finalH) * 0.045);
           const handles = [
@@ -1923,15 +1929,36 @@
             if (Math.hypot(pt.x - h.x, pt.y - h.y) <= hitRadius) {
               interactionMode = 'crop-handle';
               activeHandle = h.name;
-              startCropBox = { ...state.cropBox };
+              startCropBox = { ...activeBox };
               return;
             }
           }
 
           if (pt.x >= bx && pt.x <= bx + bw && pt.y >= by && pt.y <= by + bh) {
             interactionMode = 'crop-move';
-            startCropBox = { ...state.cropBox };
+            startCropBox = { ...activeBox };
             return;
+          }
+
+          // 2枚・4枚モードで別の枠内をタップした場合はその枠を選択に切り替え
+          if ((m.collageMode === 2 || m.collageMode === 4) &&
+              pt.x >= m.padSide && pt.x <= m.padSide + m.cropW &&
+              pt.y >= m.padTop && pt.y <= m.padTop + m.cropH) {
+            const relX = (pt.x - m.padSide) / m.cropW;
+            const relY = (pt.y - m.padTop) / m.cropH;
+            let tappedSlot = 0;
+            if (m.collageMode === 2) {
+              tappedSlot = relX >= 0.5 ? 1 : 0;
+            } else {
+              const col = relX >= 0.5 ? 1 : 0;
+              const row = relY >= 0.5 ? 1 : 0;
+              tappedSlot = row * 2 + col;
+            }
+            if (tappedSlot !== state.activeCollageSlot) {
+              state.activeCollageSlot = tappedSlot;
+              syncCollageUI();
+              scheduleRender();
+            }
           }
           return;
         }
@@ -1999,10 +2026,15 @@
         if (!m) return;
 
         if (interactionMode === 'crop-move' && startCropBox) {
-          const dx = (pt.x - startCanvasPt.x) / m.cropW;
-          const dy = (pt.y - startCanvasPt.y) / m.cropH;
-          state.cropBox.x = Math.min(1 - startCropBox.w, Math.max(0, startCropBox.x + dx));
-          state.cropBox.y = Math.min(1 - startCropBox.h, Math.max(0, startCropBox.y + dy));
+          const cell = getActiveCollageCellRect(m);
+          const dx = (pt.x - startCanvasPt.x) / cell.w;
+          const dy = (pt.y - startCanvasPt.y) / cell.h;
+          setSlotCropBox(cell.slot, {
+            x: Math.min(1 - startCropBox.w, Math.max(0, startCropBox.x + dx)),
+            y: Math.min(1 - startCropBox.h, Math.max(0, startCropBox.y + dy)),
+            w: startCropBox.w,
+            h: startCropBox.h
+          });
           scheduleRender();
           return;
         }
@@ -2074,14 +2106,15 @@
     }
 
     function handleCropResizeDrag(pt, m, sb, handle) {
+      const cell = getActiveCollageCellRect(m);
       const minSize = 0.1;
       let left = sb.x;
       let top = sb.y;
       let right = sb.x + sb.w;
       let bottom = sb.y + sb.h;
 
-      const normX = Math.min(1, Math.max(0, (pt.x - m.padSide) / m.cropW));
-      const normY = Math.min(1, Math.max(0, (pt.y - m.padTop) / m.cropH));
+      const normX = Math.min(1, Math.max(0, (pt.x - cell.x) / cell.w));
+      const normY = Math.min(1, Math.max(0, (pt.y - cell.y) / cell.h));
 
       if (handle.includes('w')) left = Math.min(right - minSize, normX);
       if (handle.includes('e')) right = Math.max(left + minSize, normX);
@@ -2093,8 +2126,9 @@
 
       if (state.aspectRatio !== 'free') {
         const [rw, rh] = state.aspectRatio.split(':').map(Number);
-        const refW = m.baseW || m.rotImgW;
-        const refH = m.baseH || m.rotImgH;
+        const slotImg = getCollageSlotImage(cell.slot, true);
+        const refW = (m.collageMode > 1 && slotImg) ? slotImg.width : m.rotImgW;
+        const refH = (m.collageMode > 1 && slotImg) ? slotImg.height : m.rotImgH;
         const targetRatio = (rw / rh) / (refW / refH);
 
         if (handle === 'n') {
@@ -2164,12 +2198,12 @@
         newH = Math.max(minSize, bottom - top);
       }
 
-      state.cropBox = {
+      setSlotCropBox(cell.slot, {
         x: Math.min(1 - minSize, Math.max(0, left)),
         y: Math.min(1 - minSize, Math.max(0, top)),
         w: Math.max(minSize, Math.min(1 - left, newW)),
         h: Math.max(minSize, Math.min(1 - top, newH))
-      };
+      });
     }
 
     // ==========================================
@@ -2757,18 +2791,25 @@
     // ==========================================
     // コアレンダリングエンジン
     // ==========================================
-    function drawCollageCellImage(tCtx, cellImg, rx, ry, rw, rh, applyFilters = true) {
+    function drawCollageCellImage(tCtx, cellImg, rx, ry, rw, rh, cellCropBox = null, applyFilters = true) {
       if (!cellImg) return;
+      const box = cellCropBox || { x: 0, y: 0, w: 1, h: 1 };
+
       tCtx.save();
       tCtx.beginPath();
       tCtx.rect(rx, ry, rw, rh);
       tCtx.clip();
 
-      const scale = Math.max(rw / cellImg.width, rh / cellImg.height);
-      const dw = cellImg.width * scale;
-      const dh = cellImg.height * scale;
-      const dx = rx + (rw - dw) / 2;
-      const dy = ry + (rh - dh) / 2;
+      const scaleX = rw / (box.w * cellImg.width);
+      const scaleY = rh / (box.h * cellImg.height);
+      const zoom = Math.max(scaleX, scaleY);
+
+      const boxCenterX = (box.x + box.w / 2) * cellImg.width;
+      const boxCenterY = (box.y + box.h / 2) * cellImg.height;
+
+      tCtx.translate(rx + rw / 2, ry + rh / 2);
+      tCtx.scale(zoom, zoom);
+      tCtx.translate(-boxCenterX, -boxCenterY);
 
       if (applyFilters) {
         const b = 100 + state.brightness;
@@ -2777,7 +2818,7 @@
         tCtx.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
       }
 
-      tCtx.drawImage(cellImg, dx, dy, dw, dh);
+      tCtx.drawImage(cellImg, 0, 0);
       tCtx.filter = 'none';
       tCtx.restore();
     }
@@ -2815,56 +2856,35 @@
 
       const useWorking = baseImg === workingImage;
 
-      if (!m.isBefore && (m.collageMode === 2 || m.collageMode === 4)) {
-        const viewBox = m.isCropEditing ? { x: 0, y: 0, w: 1, h: 1 } : m.cropBox;
-        const fullW = m.baseW * m.outputScale;
-        const fullH = m.baseH * m.outputScale;
-        const scaleX = m.cropW / (viewBox.w * fullW);
-        const scaleY = m.cropH / (viewBox.h * fullH);
-        const cropZoom = Math.min(scaleX, scaleY);
+      if (!m.isBefore && m.collageMode === 2) {
+        const gap = Math.max(4, Math.round(Math.min(m.cropW, m.cropH) * 0.015));
+        const halfW = (m.cropW - gap) / 2;
+        const cells = [
+          { x: m.padSide, y: m.padTop, w: halfW, h: m.cropH, img: baseImg },
+          { x: m.padSide + halfW + gap, y: m.padTop, w: halfW, h: m.cropH, img: getCollageSlotImage(1, useWorking) }
+        ];
 
-        const boxCenterX = (viewBox.x + viewBox.w / 2) * fullW;
-        const boxCenterY = (viewBox.y + viewBox.h / 2) * fullH;
+        cells.forEach((cell, idx) => {
+          const isEditingThisSlot = m.isCropEditing && state.activeCollageSlot === idx;
+          const cellBox = isEditingThisSlot ? { x: 0, y: 0, w: 1, h: 1 } : getSlotCropBox(idx);
+          drawCollageCellImage(tCtx, cell.img, cell.x, cell.y, cell.w, cell.h, cellBox, true);
+        });
+      } else if (!m.isBefore && m.collageMode === 4) {
+        const gap = Math.max(4, Math.round(m.cropW * 0.015));
+        const cellW = (m.cropW - gap) / 2;
+        const cellH = (m.cropH - gap) / 2;
+        const cells = [
+          { x: m.padSide, y: m.padTop, w: cellW, h: cellH, img: baseImg },
+          { x: m.padSide + cellW + gap, y: m.padTop, w: cellW, h: cellH, img: getCollageSlotImage(1, useWorking) },
+          { x: m.padSide, y: m.padTop + cellH + gap, w: cellW, h: cellH, img: getCollageSlotImage(2, useWorking) },
+          { x: m.padSide + cellW + gap, y: m.padTop + cellH + gap, w: cellW, h: cellH, img: getCollageSlotImage(3, useWorking) }
+        ];
 
-        tCtx.translate(m.padSide + m.cropW / 2, m.padTop + m.cropH / 2);
-        tCtx.scale(cropZoom, cropZoom);
-        tCtx.translate(fullW / 2 - boxCenterX, fullH / 2 - boxCenterY);
-
-        if (m.collageMode === 2) {
-          const gap = Math.max(4, Math.round(Math.min(fullW, fullH) * 0.015));
-          const halfW = (fullW - gap) / 2;
-          const imgA = baseImg;
-          const imgB = getCollageSlotImage(1, useWorking);
-
-          drawCollageCellImage(tCtx, imgA, 0, 0, halfW, fullH, true);
-          drawCollageCellImage(tCtx, imgB, halfW + gap, 0, halfW, fullH, true);
-
-          if (options.includeEditorUI && state.activeTab === 'crop') {
-            const activeX = state.activeCollageSlot === 1 ? halfW + gap : 0;
-            tCtx.strokeStyle = TRICOLOR_EMERALD;
-            tCtx.lineWidth = Math.max(3, Math.round(3 / Math.max(0.2, cropZoom)));
-            tCtx.strokeRect(activeX + 1.5, 1.5, halfW - 3, fullH - 3);
-          }
-        } else {
-          const gap = Math.max(4, Math.round(fullW * 0.015));
-          const cellW = (fullW - gap) / 2;
-          const cellH = (fullH - gap) / 2;
-          const cells = [
-            { x: 0, y: 0, img: baseImg },
-            { x: cellW + gap, y: 0, img: getCollageSlotImage(1, useWorking) },
-            { x: 0, y: cellH + gap, img: getCollageSlotImage(2, useWorking) },
-            { x: cellW + gap, y: cellH + gap, img: getCollageSlotImage(3, useWorking) }
-          ];
-
-          cells.forEach((cell, idx) => {
-            drawCollageCellImage(tCtx, cell.img, cell.x, cell.y, cellW, cellH, true);
-            if (options.includeEditorUI && state.activeTab === 'crop' && state.activeCollageSlot === idx) {
-              tCtx.strokeStyle = TRICOLOR_EMERALD;
-              tCtx.lineWidth = Math.max(3, Math.round(3 / Math.max(0.2, cropZoom)));
-              tCtx.strokeRect(cell.x + 1.5, cell.y + 1.5, cellW - 3, cellH - 3);
-            }
-          });
-        }
+        cells.forEach((cell, idx) => {
+          const isEditingThisSlot = m.isCropEditing && state.activeCollageSlot === idx;
+          const cellBox = isEditingThisSlot ? { x: 0, y: 0, w: 1, h: 1 } : getSlotCropBox(idx);
+          drawCollageCellImage(tCtx, cell.img, cell.x, cell.y, cell.w, cell.h, cellBox, true);
+        });
       } else {
         const fullRotW = m.rotImgW * m.outputScale;
         const fullRotH = m.rotImgH * m.outputScale;
@@ -3048,15 +3068,18 @@
     }
 
     function drawInteractiveCropOverlay(c, m) {
-      const bx = m.padSide + m.cropBox.x * m.cropW;
-      const by = m.padTop + m.cropBox.y * m.cropH;
-      const bw = m.cropBox.w * m.cropW;
-      const bh = m.cropBox.h * m.cropH;
+      const cell = getActiveCollageCellRect(m);
+      const activeBox = getSlotCropBox(cell.slot);
+
+      const bx = cell.x + activeBox.x * cell.w;
+      const by = cell.y + activeBox.y * cell.h;
+      const bw = activeBox.w * cell.w;
+      const bh = activeBox.h * cell.h;
 
       c.save();
       c.fillStyle = 'rgba(74, 63, 59, 0.52)';
       c.beginPath();
-      c.rect(m.padSide, m.padTop, m.cropW, m.cropH);
+      c.rect(cell.x, cell.y, cell.w, cell.h);
       c.rect(bx, by, bw, bh);
       c.fill('evenodd');
 
@@ -3182,17 +3205,12 @@
     function applyAspectRatioToCropBox() {
       const editSrc = getEditSource();
       if (!editSrc || state.aspectRatio === 'free') return;
-      const isRotated90 = state.baseRotation === 90 || state.baseRotation === 270;
-      let rotW = isRotated90 ? editSrc.height : editSrc.width;
-      let rotH = isRotated90 ? editSrc.width : editSrc.height;
 
-      if (state.collageMode === 2) {
-        rotW = Math.max(40, Math.round(rotW * 1.4));
-      } else if (state.collageMode === 4) {
-        const sq = Math.max(40, Math.round(Math.max(rotW, rotH)));
-        rotW = sq;
-        rotH = sq;
-      }
+      const slot = (state.collageMode || 1) > 1 ? (state.activeCollageSlot || 0) : 0;
+      const targetImg = (state.collageMode || 1) > 1 ? getCollageSlotImage(slot, true) : editSrc;
+      const isRotated90 = (state.collageMode || 1) === 1 && (state.baseRotation === 90 || state.baseRotation === 270);
+      const rotW = isRotated90 ? targetImg.height : targetImg.width;
+      const rotH = isRotated90 ? targetImg.width : targetImg.height;
 
       const [rw, rh] = state.aspectRatio.split(':').map(Number);
       const targetAspect = rw / rh;
@@ -3204,7 +3222,7 @@
       } else {
         h = imgAspect / targetAspect;
       }
-      state.cropBox = { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
+      setSlotCropBox(slot, { x: (1 - w) / 2, y: (1 - h) / 2, w, h });
     }
 
     function adjustAngle(delta) {
@@ -3356,7 +3374,11 @@
     function resetCrop() {
       state.aspectRatio = 'free';
       updateAspectButtonsUI();
-      centerSubjectForCropTab();
+      if ((state.collageMode || 1) > 1) {
+        setSlotCropBox(state.activeCollageSlot || 0, { x: 0, y: 0, w: 1, h: 1 });
+      } else {
+        centerSubjectForCropTab();
+      }
       scheduleRender();
     }
 
@@ -3401,6 +3423,12 @@
       state.showGrid = keepGrid;
       collageSources = [null, null, null, null];
       collageWorkingImages = [null, null, null, null];
+      collageCropBoxes = [
+        { x: 0, y: 0, w: 1, h: 1 },
+        { x: 0, y: 0, w: 1, h: 1 },
+        { x: 0, y: 0, w: 1, h: 1 },
+        { x: 0, y: 0, w: 1, h: 1 }
+      ];
       if (sourceImage) {
         rebuildWorkingImage();
         initMosaicCanvasSize();
@@ -3615,6 +3643,62 @@
       const custom = useWorking ? (collageWorkingImages[slotIndex] || collageSources[slotIndex]) : collageSources[slotIndex];
       if (custom) return custom;
       return useWorking ? (workingImage || sourceImage) : sourceImage;
+    }
+
+    function getSlotCropBox(slotIndex) {
+      if ((state.collageMode || 1) === 1 || slotIndex === 0) {
+        return state.cropBox;
+      }
+      if (!collageCropBoxes[slotIndex]) {
+        collageCropBoxes[slotIndex] = { x: 0, y: 0, w: 1, h: 1 };
+      }
+      return collageCropBoxes[slotIndex];
+    }
+
+    function setSlotCropBox(slotIndex, box) {
+      if ((state.collageMode || 1) === 1 || slotIndex === 0) {
+        state.cropBox = box;
+      } else {
+        collageCropBoxes[slotIndex] = box;
+      }
+    }
+
+    function getActiveCollageCellRect(m) {
+      const mode = m.collageMode || 1;
+      if (mode === 2) {
+        const gap = Math.max(4, Math.round(Math.min(m.cropW, m.cropH) * 0.015));
+        const halfW = (m.cropW - gap) / 2;
+        const slot = state.activeCollageSlot === 1 ? 1 : 0;
+        return {
+          slot,
+          x: m.padSide + (slot === 1 ? halfW + gap : 0),
+          y: m.padTop,
+          w: halfW,
+          h: m.cropH
+        };
+      }
+      if (mode === 4) {
+        const gap = Math.max(4, Math.round(m.cropW * 0.015));
+        const cellW = (m.cropW - gap) / 2;
+        const cellH = (m.cropH - gap) / 2;
+        const slot = Math.min(3, Math.max(0, state.activeCollageSlot || 0));
+        const col = slot % 2;
+        const row = Math.floor(slot / 2);
+        return {
+          slot,
+          x: m.padSide + col * (cellW + gap),
+          y: m.padTop + row * (cellH + gap),
+          w: cellW,
+          h: cellH
+        };
+      }
+      return {
+        slot: 0,
+        x: m.padSide,
+        y: m.padTop,
+        w: m.cropW,
+        h: m.cropH
+      };
     }
   </script>
 </body>
