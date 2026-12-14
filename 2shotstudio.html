@@ -1195,6 +1195,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       initTabs();
       initStampPalette();
+      initCollageControls();
       initControls();
       initCanvasPointerInteractions();
       loadSampleTwoShotImage();
@@ -1396,8 +1397,10 @@
 
     function initControls() {
       fileInput.addEventListener('change', (e) => {
+        const slotAttr = fileInput.getAttribute('data-collage-target');
+        fileInput.removeAttribute('data-collage-target');
         if (e.target.files && e.target.files[0]) {
-          loadImageFromFile(e.target.files[0]);
+          loadImageFromFile(e.target.files[0], slotAttr);
           e.target.value = '';
         }
       });
