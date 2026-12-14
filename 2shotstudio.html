@@ -2312,7 +2312,7 @@
       const item = getSelectedOverlay();
       if (!item || item.type !== 'text') return;
       item.color = hex;
-      document.getElementById('textColorPicker').value = hex;
+      syncSelectedOverlayUI();
       scheduleRender();
     }
 
@@ -2320,8 +2320,27 @@
       const item = getSelectedOverlay();
       if (!item || item.type !== 'text') return;
       item.outlineColor = hex;
-      if (hex !== 'none') document.getElementById('textOutlinePicker').value = hex;
+      syncSelectedOverlayUI();
       scheduleRender();
+    }
+
+    function setTextBgColor(hex) {
+      const item = getSelectedOverlay();
+      if (!item || item.type !== 'text') return;
+      item.bgColor = hex;
+      item.bgBadge = true; // 色を選んだら自動でラベル帯ONにする
+      syncSelectedOverlayUI();
+      scheduleRender();
+    }
+
+    function setTricolorPalette(c1, c2, c3) {
+      state.tricolorColors = [c1, c2, c3];
+      syncTricolorUI();
+      scheduleRender();
+    }
+
+    function resetTricolorColors() {
+      setTricolorPalette(TRICOLOR_PINK, TRICOLOR_EMERALD, TRICOLOR_YELLOW);
     }
 
     function switchTabProgrammatically(tabName) {
@@ -2352,13 +2371,49 @@
         textCtrl.classList.remove('opacity-45', 'pointer-events-none');
         document.getElementById('inputTextContent').value = item.text;
         document.getElementById('textColorPicker').value = item.color;
-        if (item.outlineColor !== 'none') document.getElementById('textOutlinePicker').value = item.outlineColor;
+        document.getElementById('textColorHex').textContent = item.color.toUpperCase();
+
+        if (item.outlineColor !== 'none') {
+          document.getElementById('textOutlinePicker').value = item.outlineColor;
+          document.getElementById('textOutlineHex').textContent = item.outlineColor.toUpperCase();
+        } else {
+          document.getElementById('textOutlineHex').textContent = 'NONE';
+        }
+
+        const bgCol = item.bgColor || '#4A3F3B';
+        document.getElementById('textBgColorPicker').value = bgCol;
+        document.getElementById('textBgColorHex').textContent = bgCol.toUpperCase();
         document.getElementById('chkTextBgBadge').checked = item.bgBadge;
+
+        const bgBox = document.getElementById('textBgBadgeColorBox');
+        bgBox.classList.toggle('opacity-50', !item.bgBadge);
+
         document.getElementById('chkTextVertical').checked = item.vertical;
         document.getElementById('sliderTextSize').value = item.fontSize;
         document.getElementById('valTextSize').textContent = item.fontSize;
         document.getElementById('sliderTextAngle').value = item.angle;
         document.getElementById('valTextAngle').textContent = `${item.angle}°`;
+
+        const opPct = Math.round((item.opacity ?? 1.0) * 100);
+        document.getElementById('sliderTextOpacity').value = opPct;
+        document.getElementById('valTextOpacity').textContent = `${opPct}%`;
+
+        // スウォッチの選択枠ハイライト
+        document.querySelectorAll('.text-color-swatch').forEach((sw) => {
+          const match = sw.getAttribute('onclick')?.toLowerCase().includes(item.color.toLowerCase());
+          sw.classList.toggle('border-2', match);
+          sw.classList.toggle('border-tricolor-pink', match);
+        });
+        document.querySelectorAll('.text-outline-swatch').forEach((sw) => {
+          const match = sw.getAttribute('onclick')?.toLowerCase().includes(item.outlineColor.toLowerCase());
+          sw.classList.toggle('border-2', match);
+          sw.classList.toggle('border-tricolor-pink', match);
+        });
+        document.querySelectorAll('.text-bg-swatch').forEach((sw) => {
+          const match = sw.getAttribute('onclick')?.toLowerCase().includes(bgCol.toLowerCase());
+          sw.classList.toggle('border-2', match);
+          sw.classList.toggle('border-tricolor-pink', match);
+        });
 
         document.querySelectorAll('.font-btn').forEach((fb) => {
           const active = fb.getAttribute('data-font') === item.fontFamily;
@@ -2539,6 +2594,9 @@
     // ==========================================
     // 3色ライン囲み装飾の描画関数
     // ==========================================
+    // ==========================================
+    // 3色ライン囲み装飾の描画関数
+    // ==========================================
     function drawTricolorSurroundingFrame(tCtx, m) {
       if (!state.tricolorFrameEnabled || m.isBefore || m.isCropEditing) return;
 
@@ -2546,14 +2604,15 @@
       const unit = Math.max(2, Math.round(baseEdge * (state.tricolorThickness * 0.0014)));
       const useRound = state.tricolorRounded;
       const radiusBase = useRound ? Math.max(8, Math.round(baseEdge * 0.022)) : 0;
+      const [c1, c2, c3] = state.tricolorColors || [TRICOLOR_PINK, TRICOLOR_EMERALD, TRICOLOR_YELLOW];
 
       tCtx.save();
 
       if (state.tricolorStyle === 'triple') {
         const rings = [
-          { color: TRICOLOR_PINK, offset: unit * 0.7, width: unit * 1.15 },
-          { color: TRICOLOR_EMERALD, offset: unit * 2.1, width: unit * 1.15 },
-          { color: TRICOLOR_YELLOW, offset: unit * 3.5, width: unit * 1.15 }
+          { color: c1, offset: unit * 0.7, width: unit * 1.15 },
+          { color: c2, offset: unit * 2.1, width: unit * 1.15 },
+          { color: c3, offset: unit * 3.5, width: unit * 1.15 }
         ];
 
         rings.forEach((ring) => {
@@ -2584,7 +2643,7 @@
         const rr = useRound ? radiusBase + offset : 0;
 
         const seg = Math.max(12, strokeW * 2.6);
-        const colors = [TRICOLOR_PINK, TRICOLOR_EMERALD, TRICOLOR_YELLOW];
+        const colors = [c1, c2, c3];
 
         tCtx.strokeStyle = '#FFFFFF';
         tCtx.lineWidth = strokeW + 2;
@@ -2615,9 +2674,9 @@
         const rr = useRound ? radiusBase + offset : 0;
 
         const grad = tCtx.createLinearGradient(rx, ry, rx + rw, ry + rh);
-        grad.addColorStop(0, TRICOLOR_PINK);
-        grad.addColorStop(0.5, TRICOLOR_EMERALD);
-        grad.addColorStop(1, TRICOLOR_YELLOW);
+        grad.addColorStop(0, c1);
+        grad.addColorStop(0.5, c2);
+        grad.addColorStop(1, c3);
 
         tCtx.strokeStyle = grad;
         tCtx.lineWidth = strokeW;
@@ -2772,7 +2831,9 @@
           drawStampGraphic(tCtx, ov, 0, 0, b.w, ov.color);
           tCtx.globalAlpha = 1.0;
         } else if (ov.type === 'text') {
+          tCtx.globalAlpha = ov.opacity ?? 1.0;
           drawTextLayerContent(tCtx, ov, b);
+          tCtx.globalAlpha = 1.0;
         }
 
         if (includeEditorUI && ov.id === state.selectedOverlayId && !m.isCropEditing) {
@@ -2803,7 +2864,7 @@
       c.textBaseline = 'middle';
 
       if (ov.bgBadge) {
-        c.fillStyle = 'rgba(74, 63, 59, 0.82)';
+        c.fillStyle = ov.bgColor || 'rgba(74, 63, 59, 0.85)';
         const r = 12;
         const x = -b.w / 2, y = -b.h / 2, w = b.w, h = b.h;
         c.beginPath();
@@ -3059,6 +3120,11 @@
       const label = state.tricolorThickness <= 3 ? '細め' : state.tricolorThickness >= 8 ? '太め' : '標準';
       document.getElementById('valTricolorThickness').textContent = `${label} (${state.tricolorThickness})`;
       document.getElementById('chkTricolorRounded').checked = state.tricolorRounded;
+
+      const cols = state.tricolorColors || [TRICOLOR_PINK, TRICOLOR_EMERALD, TRICOLOR_YELLOW];
+      document.getElementById('triColor1Picker').value = cols[0];
+      document.getElementById('triColor2Picker').value = cols[1];
+      document.getElementById('triColor3Picker').value = cols[2];
     }
 
     function setMountEnabled(enabled) {
@@ -3171,6 +3237,7 @@
       state.polaroidBottom = true;
       state.tricolorFrameEnabled = true;
       state.tricolorStyle = 'triple';
+      state.tricolorColors = [TRICOLOR_PINK, TRICOLOR_EMERALD, TRICOLOR_YELLOW];
       state.tricolorThickness = 5;
       state.tricolorRounded = true;
       syncSlidersToState();
