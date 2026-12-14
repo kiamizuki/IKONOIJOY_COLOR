@@ -1783,19 +1783,23 @@
       const rotImgW = isRotated90 ? img.height : img.width;
       const rotImgH = isRotated90 ? img.width : img.height;
 
-      const isCropEditing = !isBefore && mode === 1 && state.activeTab === 'crop';
+      const isCropEditing = !isBefore && state.activeTab === 'crop';
 
       const cb = isBefore ? { x: 0, y: 0, w: 1, h: 1 } : state.cropBox;
-      let cropW = isCropEditing ? rotImgW : Math.max(20, Math.round(rotImgW * cb.w));
-      let cropH = isCropEditing ? rotImgH : Math.max(20, Math.round(rotImgH * cb.h));
+      let baseW = rotImgW;
+      let baseH = rotImgH;
 
       if (mode === 2) {
-        cropW = Math.max(40, Math.round(cropW * 1.4));
+        baseW = Math.max(40, Math.round(rotImgW * 1.4));
+        baseH = rotImgH;
       } else if (mode === 4) {
-        const sq = Math.max(40, Math.round(Math.max(cropW, cropH)));
-        cropW = sq;
-        cropH = sq;
+        const sq = Math.max(40, Math.round(Math.max(rotImgW, rotImgH)));
+        baseW = sq;
+        baseH = sq;
       }
+
+      let cropW = isCropEditing ? baseW : Math.max(20, Math.round(baseW * cb.w));
+      let cropH = isCropEditing ? baseH : Math.max(20, Math.round(baseH * cb.h));
 
       let padTop = 0, padSide = 0, padBottom = 0;
       if (!isBefore && !isCropEditing) {
@@ -1836,6 +1840,8 @@
         collageMode: mode,
         rotImgW,
         rotImgH,
+        baseW,
+        baseH,
         cropBox: cb,
         cropW,
         cropH,
@@ -2087,7 +2093,9 @@
 
       if (state.aspectRatio !== 'free') {
         const [rw, rh] = state.aspectRatio.split(':').map(Number);
-        const targetRatio = (rw / rh) / (m.rotImgW / m.rotImgH);
+        const refW = m.baseW || m.rotImgW;
+        const refH = m.baseH || m.rotImgH;
+        const targetRatio = (rw / rh) / (refW / refH);
 
         if (handle === 'n') {
           newH = bottom - top;
@@ -2108,7 +2116,6 @@
           top = cy - newH / 2;
           bottom = cy + newH / 2;
         } else {
-          // 角ハンドル（nw, ne, se, sw）：横幅基準で高さを合わせ、反対側の辺を固定
           newW = right - left;
           newH = newW / targetRatio;
           if (handle.includes('n')) {
@@ -2118,7 +2125,6 @@
           }
         }
 
-        // はみ出し補正（比率を維持したまま枠内に収める）
         if (left < 0) {
           left = 0;
           newW = Math.min(1, right - left);
@@ -2809,40 +2815,56 @@
 
       const useWorking = baseImg === workingImage;
 
-      if (!m.isBefore && m.collageMode === 2) {
-        const gap = Math.max(4, Math.round(Math.min(m.cropW, m.cropH) * 0.015));
-        const halfW = (m.cropW - gap) / 2;
-        const imgA = baseImg;
-        const imgB = getCollageSlotImage(1, useWorking);
+      if (!m.isBefore && (m.collageMode === 2 || m.collageMode === 4)) {
+        const viewBox = m.isCropEditing ? { x: 0, y: 0, w: 1, h: 1 } : m.cropBox;
+        const fullW = m.baseW * m.outputScale;
+        const fullH = m.baseH * m.outputScale;
+        const scaleX = m.cropW / (viewBox.w * fullW);
+        const scaleY = m.cropH / (viewBox.h * fullH);
+        const cropZoom = Math.min(scaleX, scaleY);
 
-        drawCollageCellImage(tCtx, imgA, m.padSide, m.padTop, halfW, m.cropH, true);
-        drawCollageCellImage(tCtx, imgB, m.padSide + halfW + gap, m.padTop, halfW, m.cropH, true);
+        const boxCenterX = (viewBox.x + viewBox.w / 2) * fullW;
+        const boxCenterY = (viewBox.y + viewBox.h / 2) * fullH;
 
-        if (options.includeEditorUI && state.activeTab === 'crop') {
-          const activeX = state.activeCollageSlot === 1 ? m.padSide + halfW + gap : m.padSide;
-          tCtx.strokeStyle = TRICOLOR_EMERALD;
-          tCtx.lineWidth = 3;
-          tCtx.strokeRect(activeX + 1.5, m.padTop + 1.5, halfW - 3, m.cropH - 3);
-        }
-      } else if (!m.isBefore && m.collageMode === 4) {
-        const gap = Math.max(4, Math.round(m.cropW * 0.015));
-        const cellW = (m.cropW - gap) / 2;
-        const cellH = (m.cropH - gap) / 2;
-        const cells = [
-          { x: m.padSide, y: m.padTop, img: baseImg },
-          { x: m.padSide + cellW + gap, y: m.padTop, img: getCollageSlotImage(1, useWorking) },
-          { x: m.padSide, y: m.padTop + cellH + gap, img: getCollageSlotImage(2, useWorking) },
-          { x: m.padSide + cellW + gap, y: m.padTop + cellH + gap, img: getCollageSlotImage(3, useWorking) }
-        ];
+        tCtx.translate(m.padSide + m.cropW / 2, m.padTop + m.cropH / 2);
+        tCtx.scale(cropZoom, cropZoom);
+        tCtx.translate(fullW / 2 - boxCenterX, fullH / 2 - boxCenterY);
 
-        cells.forEach((cell, idx) => {
-          drawCollageCellImage(tCtx, cell.img, cell.x, cell.y, cellW, cellH, true);
-          if (options.includeEditorUI && state.activeTab === 'crop' && state.activeCollageSlot === idx) {
+        if (m.collageMode === 2) {
+          const gap = Math.max(4, Math.round(Math.min(fullW, fullH) * 0.015));
+          const halfW = (fullW - gap) / 2;
+          const imgA = baseImg;
+          const imgB = getCollageSlotImage(1, useWorking);
+
+          drawCollageCellImage(tCtx, imgA, 0, 0, halfW, fullH, true);
+          drawCollageCellImage(tCtx, imgB, halfW + gap, 0, halfW, fullH, true);
+
+          if (options.includeEditorUI && state.activeTab === 'crop') {
+            const activeX = state.activeCollageSlot === 1 ? halfW + gap : 0;
             tCtx.strokeStyle = TRICOLOR_EMERALD;
-            tCtx.lineWidth = 3;
-            tCtx.strokeRect(cell.x + 1.5, cell.y + 1.5, cellW - 3, cellH - 3);
+            tCtx.lineWidth = Math.max(3, Math.round(3 / Math.max(0.2, cropZoom)));
+            tCtx.strokeRect(activeX + 1.5, 1.5, halfW - 3, fullH - 3);
           }
-        });
+        } else {
+          const gap = Math.max(4, Math.round(fullW * 0.015));
+          const cellW = (fullW - gap) / 2;
+          const cellH = (fullH - gap) / 2;
+          const cells = [
+            { x: 0, y: 0, img: baseImg },
+            { x: cellW + gap, y: 0, img: getCollageSlotImage(1, useWorking) },
+            { x: 0, y: cellH + gap, img: getCollageSlotImage(2, useWorking) },
+            { x: cellW + gap, y: cellH + gap, img: getCollageSlotImage(3, useWorking) }
+          ];
+
+          cells.forEach((cell, idx) => {
+            drawCollageCellImage(tCtx, cell.img, cell.x, cell.y, cellW, cellH, true);
+            if (options.includeEditorUI && state.activeTab === 'crop' && state.activeCollageSlot === idx) {
+              tCtx.strokeStyle = TRICOLOR_EMERALD;
+              tCtx.lineWidth = Math.max(3, Math.round(3 / Math.max(0.2, cropZoom)));
+              tCtx.strokeRect(cell.x + 1.5, cell.y + 1.5, cellW - 3, cellH - 3);
+            }
+          });
+        }
       } else {
         const fullRotW = m.rotImgW * m.outputScale;
         const fullRotH = m.rotImgH * m.outputScale;
@@ -3161,8 +3183,16 @@
       const editSrc = getEditSource();
       if (!editSrc || state.aspectRatio === 'free') return;
       const isRotated90 = state.baseRotation === 90 || state.baseRotation === 270;
-      const rotW = isRotated90 ? editSrc.height : editSrc.width;
-      const rotH = isRotated90 ? editSrc.width : editSrc.height;
+      let rotW = isRotated90 ? editSrc.height : editSrc.width;
+      let rotH = isRotated90 ? editSrc.width : editSrc.height;
+
+      if (state.collageMode === 2) {
+        rotW = Math.max(40, Math.round(rotW * 1.4));
+      } else if (state.collageMode === 4) {
+        const sq = Math.max(40, Math.round(Math.max(rotW, rotH)));
+        rotW = sq;
+        rotH = sq;
+      }
 
       const [rw, rh] = state.aspectRatio.split(':').map(Number);
       const targetAspect = rw / rh;
