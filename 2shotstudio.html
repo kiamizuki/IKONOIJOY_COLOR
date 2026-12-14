@@ -299,6 +299,40 @@
 
         <!-- TAB 1: 切り取り -->
         <div id="panel-crop" class="tab-panel space-y-2.5">
+          <!-- コラージュ枚数・レイアウト切替（1枚 / 横並び2枚 / 正方形4枚） -->
+          <div class="bg-cream-card p-2.5 rounded-xl border border-cream-border shadow-sm space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-cream-text font-bold"><i class="fa-solid fa-table-cells-large text-tricolor-pink mr-1.5"></i>コラージュ構成</span>
+              <span id="collageSlotStatus" class="text-[11px] text-cream-sub font-bold">1枚モード</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5" id="collageModeButtons">
+              <button type="button" data-collage="1" class="collage-btn active px-2 py-1.5 rounded-lg border-2 border-tricolor-pink bg-tricolor-pinkPale text-tricolor-pink text-xs font-bold flex flex-col items-center leading-tight transition">
+                <span>1枚</span>
+                <span class="text-[10px] opacity-80">通常</span>
+              </button>
+              <button type="button" data-collage="2" class="collage-btn px-2 py-1.5 rounded-lg border border-cream-border bg-cream-bg hover:bg-cream-soft text-cream-text text-xs flex flex-col items-center leading-tight transition">
+                <span>2枚（横並び）</span>
+                <span class="text-[10px] text-cream-sub">左右2列</span>
+              </button>
+              <button type="button" data-collage="4" class="collage-btn px-2 py-1.5 rounded-lg border border-cream-border bg-cream-bg hover:bg-cream-soft text-cream-text text-xs flex flex-col items-center leading-tight transition">
+                <span>4枚（正方形）</span>
+                <span class="text-[10px] text-cream-sub">上2・下2</span>
+              </button>
+            </div>
+
+            <!-- 2枚・4枚時のスロット別画像読込 -->
+            <div id="collageSlotsBar" class="hidden pt-1 border-t border-cream-border space-y-1.5">
+              <div class="flex items-center justify-between text-[11px] text-cream-sub">
+                <span>枠をタップして選択（右ボタンで画像読込）</span>
+                <button type="button" id="btnLoadCollageSlotImage" class="px-2.5 py-1 rounded-lg bg-tricolor-emeraldPale hover:bg-emerald-100 border border-tricolor-emerald text-cream-text font-bold flex items-center gap-1">
+                  <i class="fa-solid fa-folder-open text-tricolor-emeraldText"></i>
+                  <span>選択枠に画像を開く</span>
+                </button>
+              </div>
+              <div id="collageSlotButtons" class="grid grid-cols-4 gap-1.5"></div>
+            </div>
+          </div>
+
           <div class="bg-cream-card border border-tricolor-pink/40 rounded-xl p-2.5 shadow-sm flex items-center justify-between gap-2">
             <div class="text-xs leading-snug">
               <div class="font-bold flex items-center gap-1.5 text-tricolor-pink">
@@ -1054,6 +1088,8 @@
 
     const defaultState = {
       activeTab: 'crop',
+      collageMode: 1,
+      activeCollageSlot: 0,
       aspectRatio: 'free',
       cropBox: { x: 0, y: 0, w: 1, h: 1 },
       angle: 0,
@@ -1086,8 +1122,10 @@
     };
 
     let state = JSON.parse(JSON.stringify(defaultState));
-    let sourceImage = null;       // 書き出し用の元画像（または高解像度画像）
-    let workingImage = null;       // プレビュー・編集用の軽量キャンバス（長辺最大1280px）
+    let sourceImage = null;       // 書き出し用の元画像（1枚目・メイン）
+    let workingImage = null;       // プレビュー・編集用の軽量キャンバス（1枚目・メイン）
+    let collageSources = [null, null, null, null];
+    let collageWorkingImages = [null, null, null, null];
     let hasMosaicStroke = false;   // モザイクマスクに描画があるかフラグ
 
     // オフスクリーンCanvas再利用（毎回createElementしないことでメモリ安定化）
@@ -1245,7 +1283,7 @@
       mosaicCacheDirty = true;
     }
 
-    function loadImageFromFile(file) {
+    function loadImageFromFile(file, targetSlot = null) {
       if (!file || !file.type.startsWith('image/')) {
         showToast('画像ファイルを選択してください');
         return;
@@ -1254,10 +1292,21 @@
       reader.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
+          const slot = targetSlot !== null ? Number(targetSlot) : 0;
+          if (slot > 0 && state.collageMode > 1) {
+            collageSources[slot] = img;
+            collageWorkingImages[slot] = buildScaledCanvasFromImage(img);
+            syncCollageUI();
+            render();
+            showToast(`枠${slot + 1}に画像を読み込みました`);
+            return;
+          }
+
           sourceImage = img;
           rebuildWorkingImage();
           initMosaicCanvasSize();
           applyAspectRatioToCropBox();
+          syncCollageUI();
           render();
           showToast('画像を読み込みました');
         };
@@ -1725,16 +1774,25 @@
       if (!img) return null;
 
       const isBefore = state.isComparingBefore;
+      const mode = isBefore ? 1 : (state.collageMode || 1);
       const rot = isBefore ? 0 : state.baseRotation;
       const isRotated90 = rot === 90 || rot === 270;
       const rotImgW = isRotated90 ? img.height : img.width;
       const rotImgH = isRotated90 ? img.width : img.height;
 
-      const isCropEditing = !isBefore && state.activeTab === 'crop';
+      const isCropEditing = !isBefore && mode === 1 && state.activeTab === 'crop';
 
       const cb = isBefore ? { x: 0, y: 0, w: 1, h: 1 } : state.cropBox;
       let cropW = isCropEditing ? rotImgW : Math.max(20, Math.round(rotImgW * cb.w));
       let cropH = isCropEditing ? rotImgH : Math.max(20, Math.round(rotImgH * cb.h));
+
+      if (mode === 2) {
+        cropW = Math.max(40, Math.round(cropW * 1.4));
+      } else if (mode === 4) {
+        const sq = Math.max(40, Math.round(Math.max(cropW, cropH)));
+        cropW = sq;
+        cropH = sq;
+      }
 
       let padTop = 0, padSide = 0, padBottom = 0;
       if (!isBefore && !isCropEditing) {
@@ -1772,6 +1830,7 @@
         img,
         isBefore,
         isCropEditing,
+        collageMode: mode,
         rotImgW,
         rotImgH,
         cropBox: cb,
@@ -2590,10 +2649,7 @@
       const pad = 16;
       return Math.abs(lx) <= b.w / 2 + pad && Math.abs(ly) <= b.h / 2 + pad;
     }
-
-    // ==========================================
-    // 3色ライン囲み装飾の描画関数
-    // ==========================================
+    
     // ==========================================
     // 3色ライン囲み装飾の描画関数
     // ==========================================
@@ -2692,6 +2748,31 @@
     // ==========================================
     // コアレンダリングエンジン
     // ==========================================
+    function drawCollageCellImage(tCtx, cellImg, rx, ry, rw, rh, applyFilters = true) {
+      if (!cellImg) return;
+      tCtx.save();
+      tCtx.beginPath();
+      tCtx.rect(rx, ry, rw, rh);
+      tCtx.clip();
+
+      const scale = Math.max(rw / cellImg.width, rh / cellImg.height);
+      const dw = cellImg.width * scale;
+      const dh = cellImg.height * scale;
+      const dx = rx + (rw - dw) / 2;
+      const dy = ry + (rh - dh) / 2;
+
+      if (applyFilters) {
+        const b = 100 + state.brightness;
+        const c = 100 + state.contrast;
+        const s = 100 + state.saturation;
+        tCtx.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+      }
+
+      tCtx.drawImage(cellImg, dx, dy, dw, dh);
+      tCtx.filter = 'none';
+      tCtx.restore();
+    }
+
     function renderToCanvas(targetCanvas, options = { includeEditorUI: false, maxLongEdge: null, baseImg: null }) {
       const baseImg = options.baseImg || getEditSource();
       if (!baseImg) return;
@@ -2723,71 +2804,106 @@
       }
       tCtx.clip();
 
-      const fullRotW = m.rotImgW * m.outputScale;
-      const fullRotH = m.rotImgH * m.outputScale;
+      const useWorking = baseImg === workingImage;
 
-      // 切り取り編集中は画像を固定し、確定・他タブ移動後に cropBox の範囲を反映する
-      const viewBox = m.isCropEditing ? { x: 0, y: 0, w: 1, h: 1 } : m.cropBox;
-      const scaleX = m.cropW / (viewBox.w * fullRotW);
-      const scaleY = m.cropH / (viewBox.h * fullRotH);
-      const cropZoom = Math.min(scaleX, scaleY);
+      if (!m.isBefore && m.collageMode === 2) {
+        const gap = Math.max(4, Math.round(Math.min(m.cropW, m.cropH) * 0.015));
+        const halfW = (m.cropW - gap) / 2;
+        const imgA = baseImg;
+        const imgB = getCollageSlotImage(1, useWorking);
 
-      const boxCenterX = (viewBox.x + viewBox.w / 2) * fullRotW;
-      const boxCenterY = (viewBox.y + viewBox.h / 2) * fullRotH;
+        drawCollageCellImage(tCtx, imgA, m.padSide, m.padTop, halfW, m.cropH, true);
+        drawCollageCellImage(tCtx, imgB, m.padSide + halfW + gap, m.padTop, halfW, m.cropH, true);
 
-      tCtx.translate(m.padSide + m.cropW / 2, m.padTop + m.cropH / 2);
-      tCtx.scale(cropZoom, cropZoom);
-      tCtx.translate(fullRotW / 2 - boxCenterX, fullRotH / 2 - boxCenterY);
-
-      if (!m.isBefore) {
-        let autoRotateScale = 1;
-        if (state.autoZoomRotate && state.angle !== 0) {
-          const rad = Math.abs(state.angle) * Math.PI / 180;
-          const sin = Math.sin(rad);
-          const cos = Math.cos(rad);
-          const sw = (m.rotImgW * cos + m.rotImgH * sin) / m.rotImgW;
-          const sh = (m.rotImgW * sin + m.rotImgH * cos) / m.rotImgH;
-          autoRotateScale = Math.max(sw, sh);
+        if (options.includeEditorUI && state.activeTab === 'crop') {
+          const activeX = state.activeCollageSlot === 1 ? m.padSide + halfW + gap : m.padSide;
+          tCtx.strokeStyle = TRICOLOR_EMERALD;
+          tCtx.lineWidth = 3;
+          tCtx.strokeRect(activeX + 1.5, m.padTop + 1.5, halfW - 3, m.cropH - 3);
         }
+      } else if (!m.isBefore && m.collageMode === 4) {
+        const gap = Math.max(4, Math.round(m.cropW * 0.015));
+        const cellW = (m.cropW - gap) / 2;
+        const cellH = (m.cropH - gap) / 2;
+        const cells = [
+          { x: m.padSide, y: m.padTop, img: baseImg },
+          { x: m.padSide + cellW + gap, y: m.padTop, img: getCollageSlotImage(1, useWorking) },
+          { x: m.padSide, y: m.padTop + cellH + gap, img: getCollageSlotImage(2, useWorking) },
+          { x: m.padSide + cellW + gap, y: m.padTop + cellH + gap, img: getCollageSlotImage(3, useWorking) }
+        ];
 
-        const totalScale = autoRotateScale * m.outputScale;
-        tCtx.scale(totalScale, totalScale);
-        tCtx.rotate(((state.angle + state.baseRotation) * Math.PI) / 180);
-        if (state.flipH) tCtx.scale(-1, 1);
-
-        const b = 100 + state.brightness;
-        const c = 100 + state.contrast;
-        const s = 100 + state.saturation;
-        tCtx.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+        cells.forEach((cell, idx) => {
+          drawCollageCellImage(tCtx, cell.img, cell.x, cell.y, cellW, cellH, true);
+          if (options.includeEditorUI && state.activeTab === 'crop' && state.activeCollageSlot === idx) {
+            tCtx.strokeStyle = TRICOLOR_EMERALD;
+            tCtx.lineWidth = 3;
+            tCtx.strokeRect(cell.x + 1.5, cell.y + 1.5, cellW - 3, cellH - 3);
+          }
+        });
       } else {
-        tCtx.scale(m.outputScale, m.outputScale);
-      }
+        const fullRotW = m.rotImgW * m.outputScale;
+        const fullRotH = m.rotImgH * m.outputScale;
 
-      tCtx.drawImage(baseImg, -baseImg.width / 2, -baseImg.height / 2);
-      tCtx.filter = 'none';
+        const viewBox = m.isCropEditing ? { x: 0, y: 0, w: 1, h: 1 } : m.cropBox;
+        const scaleX = m.cropW / (viewBox.w * fullRotW);
+        const scaleY = m.cropH / (viewBox.h * fullRotH);
+        const cropZoom = Math.min(scaleX, scaleY);
 
-      // モザイク合成（プレビューの作業用サイズ・保存時の元画像サイズの両方に対応）
-      if (!m.isBefore && hasMosaicStroke) {
-        ensureMosaicCache(baseImg);
-        const mw = baseImg.width;
-        const mh = baseImg.height;
-        if (maskedMosaicCanvas.width !== mw || maskedMosaicCanvas.height !== mh) {
-          maskedMosaicCanvas.width = mw;
-          maskedMosaicCanvas.height = mh;
+        const boxCenterX = (viewBox.x + viewBox.w / 2) * fullRotW;
+        const boxCenterY = (viewBox.y + viewBox.h / 2) * fullRotH;
+
+        tCtx.translate(m.padSide + m.cropW / 2, m.padTop + m.cropH / 2);
+        tCtx.scale(cropZoom, cropZoom);
+        tCtx.translate(fullRotW / 2 - boxCenterX, fullRotH / 2 - boxCenterY);
+
+        if (!m.isBefore) {
+          let autoRotateScale = 1;
+          if (state.autoZoomRotate && state.angle !== 0) {
+            const rad = Math.abs(state.angle) * Math.PI / 180;
+            const sin = Math.sin(rad);
+            const cos = Math.cos(rad);
+            const sw = (m.rotImgW * cos + m.rotImgH * sin) / m.rotImgW;
+            const sh = (m.rotImgW * sin + m.rotImgH * cos) / m.rotImgH;
+            autoRotateScale = Math.max(sw, sh);
+          }
+
+          const totalScale = autoRotateScale * m.outputScale;
+          tCtx.scale(totalScale, totalScale);
+          tCtx.rotate(((state.angle + state.baseRotation) * Math.PI) / 180);
+          if (state.flipH) tCtx.scale(-1, 1);
+
+          const b = 100 + state.brightness;
+          const c = 100 + state.contrast;
+          const s = 100 + state.saturation;
+          tCtx.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+        } else {
+          tCtx.scale(m.outputScale, m.outputScale);
         }
-        const mmCtx = maskedMosaicCanvas.getContext('2d');
-        mmCtx.globalCompositeOperation = 'source-over';
-        mmCtx.clearRect(0, 0, mw, mh);
-        mmCtx.drawImage(mosaicMaskCanvas, 0, 0, mw, mh);
-        mmCtx.globalCompositeOperation = 'source-in';
-        const srcMosaic = state.mosaicType === 'blur' ? cachedBlurMosaicCanvas : cachedPixelMosaicCanvas;
-        mmCtx.drawImage(srcMosaic, 0, 0, mw, mh);
 
-        tCtx.drawImage(maskedMosaicCanvas, -mw / 2, -mh / 2);
+        tCtx.drawImage(baseImg, -baseImg.width / 2, -baseImg.height / 2);
+        tCtx.filter = 'none';
 
-        // 保存時（元画像サイズ）でモザイクキャッシュを作り直した後は、次回プレビュー用にフラグを戻す
-        if (baseImg !== getEditSource()) {
-          mosaicCacheDirty = true;
+        if (!m.isBefore && hasMosaicStroke) {
+          ensureMosaicCache(baseImg);
+          const mw = baseImg.width;
+          const mh = baseImg.height;
+          if (maskedMosaicCanvas.width !== mw || maskedMosaicCanvas.height !== mh) {
+            maskedMosaicCanvas.width = mw;
+            maskedMosaicCanvas.height = mh;
+          }
+          const mmCtx = maskedMosaicCanvas.getContext('2d');
+          mmCtx.globalCompositeOperation = 'source-over';
+          mmCtx.clearRect(0, 0, mw, mh);
+          mmCtx.drawImage(mosaicMaskCanvas, 0, 0, mw, mh);
+          mmCtx.globalCompositeOperation = 'source-in';
+          const srcMosaic = state.mosaicType === 'blur' ? cachedBlurMosaicCanvas : cachedPixelMosaicCanvas;
+          mmCtx.drawImage(srcMosaic, 0, 0, mw, mh);
+
+          tCtx.drawImage(maskedMosaicCanvas, -mw / 2, -mh / 2);
+
+          if (baseImg !== getEditSource()) {
+            mosaicCacheDirty = true;
+          }
         }
       }
 
@@ -3250,11 +3366,14 @@
       state = JSON.parse(JSON.stringify(defaultState));
       state.activeTab = keepTab;
       state.showGrid = keepGrid;
+      collageSources = [null, null, null, null];
+      collageWorkingImages = [null, null, null, null];
       if (sourceImage) {
         rebuildWorkingImage();
         initMosaicCanvasSize();
       }
       syncSlidersToState();
+      syncCollageUI();
       scheduleRender();
       if (notify) showToast('すべての編集をリセットしました');
     }
@@ -3356,6 +3475,113 @@
         w,
         h
       };
+    }
+
+    function initCollageControls() {
+      document.querySelectorAll('.collage-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = parseInt(btn.getAttribute('data-collage'), 10) || 1;
+          setCollageMode(mode);
+        });
+      });
+
+      document.getElementById('btnLoadCollageSlotImage').addEventListener('click', () => {
+        fileInput.setAttribute('data-collage-target', String(state.activeCollageSlot));
+        fileInput.click();
+      });
+
+      syncCollageUI();
+    }
+
+    function setCollageMode(mode) {
+      state.collageMode = mode;
+      if (state.activeCollageSlot >= mode) {
+        state.activeCollageSlot = 0;
+      }
+      if (mode === 4) {
+        state.aspectRatio = '1:1';
+        updateAspectButtonsUI();
+      }
+      syncCollageUI();
+      scheduleRender();
+      const label = mode === 1 ? '1枚モード' : mode === 2 ? '横並び2枚コラージュ' : '正方形4枚コラージュ';
+      showToast(`${label}に切り替えました`);
+    }
+
+    function syncCollageUI() {
+      const mode = state.collageMode || 1;
+      const statusEl = document.getElementById('collageSlotStatus');
+      const slotsBar = document.getElementById('collageSlotsBar');
+      const slotsContainer = document.getElementById('collageSlotButtons');
+
+      if (statusEl) {
+        statusEl.textContent = mode === 1 ? '1枚モード' : mode === 2 ? '横並び2枚' : '正方形4枚';
+      }
+
+      document.querySelectorAll('.collage-btn').forEach((btn) => {
+        const mVal = parseInt(btn.getAttribute('data-collage'), 10);
+        const active = mVal === mode;
+        btn.classList.toggle('active', active);
+        btn.classList.toggle('border-2', active);
+        btn.classList.toggle('border-tricolor-pink', active);
+        btn.classList.toggle('bg-tricolor-pinkPale', active);
+        btn.classList.toggle('text-tricolor-pink', active);
+        btn.classList.toggle('font-bold', active);
+        btn.classList.toggle('border', !active);
+        btn.classList.toggle('border-cream-border', !active);
+        btn.classList.toggle('bg-cream-bg', !active);
+        btn.classList.toggle('text-cream-text', !active);
+      });
+
+      if (!slotsBar || !slotsContainer) return;
+
+      if (mode === 1) {
+        slotsBar.classList.add('hidden');
+        return;
+      }
+
+      slotsBar.classList.remove('hidden');
+      slotsContainer.className = mode === 2 ? 'grid grid-cols-2 gap-1.5' : 'grid grid-cols-4 gap-1.5';
+      slotsContainer.innerHTML = '';
+
+      for (let i = 0; i < mode; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isSelected = state.activeCollageSlot === i;
+        const hasCustomImg = Boolean(collageSources[i]);
+        btn.className = `px-2 py-1.5 rounded-lg text-[11px] font-bold border transition flex items-center justify-center gap-1 ${
+          isSelected
+            ? 'border-2 border-tricolor-emerald bg-tricolor-emeraldPale text-tricolor-emeraldDark'
+            : 'border-cream-border bg-cream-bg text-cream-text hover:bg-cream-soft'
+        }`;
+        btn.innerHTML = `<span>枠${i + 1}</span>${hasCustomImg ? '<i class="fa-solid fa-check text-[10px] text-tricolor-emeraldDark"></i>' : ''}`;
+        btn.addEventListener('click', () => {
+          state.activeCollageSlot = i;
+          syncCollageUI();
+          scheduleRender();
+        });
+        slotsContainer.appendChild(btn);
+      }
+    }
+
+    function buildScaledCanvasFromImage(img) {
+      const w = img.width;
+      const h = img.height;
+      const scale = Math.min(1, MAX_WORKING_EDGE / Math.max(w, h));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * scale));
+      c.height = Math.max(1, Math.round(h * scale));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return c;
+    }
+
+    function getCollageSlotImage(slotIndex, useWorking = true) {
+      if (slotIndex === 0) {
+        return useWorking ? (workingImage || sourceImage) : sourceImage;
+      }
+      const custom = useWorking ? (collageWorkingImages[slotIndex] || collageSources[slotIndex]) : collageSources[slotIndex];
+      if (custom) return custom;
+      return useWorking ? (workingImage || sourceImage) : sourceImage;
     }
   </script>
 </body>
